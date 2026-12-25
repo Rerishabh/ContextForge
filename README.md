@@ -13,6 +13,13 @@
 
 Built for the **ContextCon Hackathon**, **ContextForge** is a reproducible, 12-task Software Engineering Intelligence benchmark evaluating whether externalized MCP memory (Meko Context Engine) reduces token usage and preserves factual accuracy across multi-agent handoffs compared to a standard in-process verbatim history baseline. Rather than claiming memory always wins, this project measures the real-world trade-offs across token efficiency, latency overhead, and strict task reliability.
 
+## Demo Video
+
+[![Watch the ContextForge Demo Video](https://img.youtube.com/vi/Gl8a5pLIm9w/maxresdefault.jpg)](https://youtu.be/Gl8a5pLIm9w)
+
+Watch the 3:38 walkthrough covering the 4-stage pipeline, the `run_id` isolation fix (`CF-PROBE-001`), the full 12-task benchmark results, latency and reliability trade-offs, and offline reproducibility.
+
+
 ---
 
 ## Overview & Experimental Setup
