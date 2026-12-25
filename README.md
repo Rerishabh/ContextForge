@@ -5,8 +5,13 @@
 ![Meko MCP](https://img.shields.io/badge/Meko-MCP%202.4.1-6E56CF)
 ![pytest](https://img.shields.io/badge/pytest-25%20passed-0A9EDC?logo=pytest&logoColor=white)
 ![matplotlib](https://img.shields.io/badge/matplotlib-3.11.2-11557C)
+![HackerEarth](https://img.shields.io/badge/HackerEarth-ContextCon-2C3454?logo=hackerearth&logoColor=white)
+![Benchmark](https://img.shields.io/badge/Benchmark-12%20tasks%20%7C%2024%20runs-2ea44f)
+![Token Delta](https://img.shields.io/badge/Token%20Delta--4.08%25%20overall-0969da)
 
-**ContextForge** is a reproducible, 12-task Software Engineering Intelligence benchmark evaluating whether externalized MCP memory (**Meko Context Engine**) reduces token usage and preserves factual accuracy across multi-agent handoffs compared to a standard in-process verbatim history baseline.
+
+
+Built for the **ContextCon Hackathon**, **ContextForge** is a reproducible, 12-task Software Engineering Intelligence benchmark evaluating whether externalized MCP memory (Meko Context Engine) reduces token usage and preserves factual accuracy across multi-agent handoffs compared to a standard in-process verbatim history baseline. Rather than claiming memory always wins, this project measures the real-world trade-offs across token efficiency, latency overhead, and strict task reliability.
 
 ---
 
