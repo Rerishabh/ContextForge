@@ -1,0 +1,76 @@
+{
+  "task_id": "se-short-01",
+  "model": "gemini-3.5-flash-lite",
+  "baseline": {
+    "task_id": "se-short-01",
+    "mode": "baseline",
+    "input_tokens": 3318,
+    "output_tokens": 1927,
+    "total_tokens": 5245,
+    "latency_ms": 17619.062800000393,
+    "gemini_latency_ms": 16853.663799999595,
+    "meko_latency_ms": 0.0,
+    "total_wall_clock_ms": 17619.062800000393,
+    "meko_calls": 0,
+    "assertions_passed": 7,
+    "assertions_total": 7,
+    "passed": true,
+    "failure_reasons": []
+  },
+  "meko": {
+    "task_id": "se-short-01",
+    "mode": "meko",
+    "input_tokens": 2307,
+    "output_tokens": 1142,
+    "total_tokens": 3449,
+    "latency_ms": 30942.680699999983,
+    "gemini_latency_ms": 14375.47910000012,
+    "meko_latency_ms": 16566.307199998846,
+    "total_wall_clock_ms": 30942.680699999983,
+    "meko_calls": 7,
+    "assertions_passed": 7,
+    "assertions_total": 7,
+    "passed": true,
+    "failure_reasons": []
+  },
+  "summary": {
+    "baseline": {
+      "input_tokens": 3318,
+      "output_tokens": 1927,
+      "total_tokens": 5245,
+      "gemini_latency_ms": 16853.66,
+      "meko_latency_ms": 0.0,
+      "total_wall_clock_ms": 17619.06,
+      "meko_calls": 0,
+      "assertions": "7/7",
+      "passed": true,
+      "failure_reasons": []
+    },
+    "meko": {
+      "input_tokens": 2307,
+      "output_tokens": 1142,
+      "total_tokens": 3449,
+      "gemini_latency_ms": 14375.48,
+      "meko_latency_ms": 16566.31,
+      "total_wall_clock_ms": 30942.68,
+      "meko_calls": 7,
+      "assertions": "7/7",
+      "passed": true,
+      "failure_reasons": []
+    }
+  },
+  "stage_outputs": {
+    "baseline": {
+      "Research": "### Stage 1: Research - Endpoint Constraints & Specifications\n\nBased on the initial brief and stage context updates, the extracted constraints and requirements for the GET /v2/orders endpoint are as follows:\n\n- Endpoint Path: GET /v2/orders\n- Pagination Strategy: Cursor-based pagination (explicitly prohibited from using legacy offset pagination)\n- Default Page Limit: 25 items per page\n- Maximum Page Limit: 100 items per page (hard maximum cap)\n- Performance Budget: p95 latency: 180ms",
+      "Analysis": "### Stage 2: Analysis - Parameter Bounds Validation & Deprecated Pattern Exclusion\n\n#### 1. Parameter Bounds and Validation Rules\nTo ensure strict compliance with the functional and performance constraints, the input query parameters for `GET /v2/orders` must be validated against the following bounds:\n\n- **`limit` parameter**:\n  - Type: Integer\n  - Default Value: 25\n  - Minimum Value: 1\n  - Maximum Value: 100 (hard cap)\n  - Validation Logic: If a client requests a `limit` greater than 100, the API must either reject the request with an HTTP 400 Bad Request error or silently clamp the value to 100. Clamping or explicit rejection must be standardized; explicit rejection with an error payload detailing the maximum limit of 100 is recommended for strict contract compliance. If omitted, it defaults to 25.\n\n- **`cursor` parameter**:\n  - Type: String (opaque token)\n  - Validation Logic: Must be an opaque, URL-safe string encoding the pagination state (such as the last seen order timestamp and identifier). If an invalid or expired cursor is provided, the API must return an HTTP 400 Bad Request error.\n\n- **`status` / filter parameters (optional)**:\n  - Type: String enum (e.g., pending, completed, cancelled)\n  - Validation Logic: Must be validated against a whitelist of accepted order statuses to prevent query injection and maintain predictable execution paths required to meet the p95 latency: 180ms budget.\n\n#### 2. Deprecated v1 Patterns to Exclude\nDrawing from legacy v1 API patterns, the following anti-patterns must be explicitly excluded from the `GET /v2/orders` specification to guarantee optimal database query performance and predictable latency:\n\n- **Exclusion of Offset-Based Pagination (`offset` and `page` parameters)**:\n  - *Reasoning*: v1 utilized `offset` and `page` parameters (e.g., `?offset=5000&limit=25`), which force relational databases to scan and discard rows (`OFFSET` queries), causing performance to degrade quadratically as the offset grows. Cursor-based pagination relies on indexed pointer lookups (`WHERE id > cursor LIMIT limit`), ensuring constant-time performance ($O(1)$) regardless of the dataset size, which is critical for maintaining the p95 latency: 180ms budget.\n\n- **Exclusion of Unbounded Result Sets**:\n  - *Reasoning*: Allowing requests without a mandatory or defaulted limit caused memory exhaustion and payload bloat in v1. The v2 endpoint enforces a strict default limit of 25 and a hard maximum of 100 items per page.\n\n- **Exclusion of Deep-Page Jumping**:\n  - *Reasoning*: Clients cannot jump to arbitrary page numbers (e.g., `page=400`). Navigation is strictly sequential via `next_cursor` and optional `prev_cursor` tokens provided in the response metadata.",
+      "Execution": "### Stage 3: Execution - GET /v2/orders API Specification & Contract Summary\n\nThis document establishes the final technical specification and execution contract for the `GET /v2/orders` endpoint, fully aligned with the architectural constraints and performance budgets established in prior pipeline stages.\n\n#### 1. Endpoint Overview\n- **Method & Path**: `GET /v2/orders`\n- **Description**: Retrieves a paginated list of orders using cursor-based navigation.\n- **Performance Budget**: p95 latency: 180ms\n\n#### 2. Query Parameters\n| Parameter | Type | Default | Constraints | Description |\n| :--- | :--- | :--- | :--- | :--- |\n| `limit` | Integer | 25 | Min: 1, Max: 100 | The maximum number of results to return per page. Values exceeding 100 are rejected with an HTTP 400 error. |\n| `cursor` | String | null | Opaque token | An opaque, URL-safe string representing the pagination cursor from a previous response (`next_cursor`). |\n| `status` | String | null | Enum whitelist (`pending`, `completed`, `cancelled`) | Optional filter to restrict orders by their current lifecycle state. |\n\n#### 3. Response Structure (Success - HTTP 200 OK)\n```json\n{\n  \"data\": [\n    {\n      \"id\": \"ord_9f83b12a4c\",\n      \"status\": \"completed\",\n      \"total_amount\": 150.00,\n      \"currency\": \"USD\",\n      \"created_at\": \"2023-10-25T14:30:00Z\"\n    }\n  ],\n  \"pagination\": {\n    \"next_cursor\": \"eyJpZCI6Im9yZF85ZjgzYjEyYTRjIiwidGltZSI6IjIwMjMtMTAtMjVUMTQ6MzA6MDBaIn0\",\n    \"has_more\": true,\n    \"limit\": 25\n  }\n}\n```\n\n#### 4. Error Responses\n- **HTTP 400 Bad Request**: Returned when the `limit` parameter exceeds 100, falls below 1, or when an invalid/malformed `cursor` or `status` parameter is provided.\n- **HTTP 401 Unauthorized**: Returned when authentication credentials are missing or invalid.\n\n#### 5. Performance and Architectural Guarantees\n- **Pagination Strategy**: Strictly cursor-based via indexed pointer lookups (`WHERE (created_at, id) < (cursor_time, cursor_id) ORDER BY created_at DESC, id DESC LIMIT limit`). Legacy offset pagination (`offset` and `page` parameters) is entirely excluded to prevent database scan degradation.\n- **Latency SLA**: The backend execution path, indexing strategy, and payload serialization are optimized to guarantee a p95 latency: 180ms under standard production load.",
+      "Verification": "### Stage 4: Verification - Final Specification Review & Compliance Sign-Off\n\nThe accumulated outputs from the Research, Analysis, and Execution stages have been verified against all initial brief requirements and architectural constraints. Below is the verified final specification for the `GET /v2/orders` endpoint.\n\n#### 1. Endpoint Overview and SLA Verification\n- **Method & Path**: `GET /v2/orders`\n- **Performance Budget (SLA)**: p95 latency: 180ms (Verified: enforced via indexed pointer lookups and strict result set bounding).\n\n#### 2. Parameter Constraints & Validation Verification\n- **`limit` parameter**:\n  - Type: Integer\n  - Default Value: 25\n  - Minimum Value: 1\n  - Maximum Value: 100 (Hard maximum cap)\n  - Validation Rule: Values exceeding 100 or falling below 1 trigger an HTTP 400 Bad Request error.\n- **`cursor` parameter**:\n  - Type: String (Opaque token)\n  - Validation Rule: Must be an opaque, URL-safe string encoding the pagination state. Invalid or expired cursors return an HTTP 400 Bad Request error.\n- **`status` parameter**:\n  - Type: String enum\n  - Validation Rule: Must conform to the accepted whitelist (`pending`, `completed`, `cancelled`). Unrecognized statuses return an HTTP 400 Bad Request error.\n\n#### 3. Deprecated Pattern Exclusion Verification\n- **Offset Pagination**: Explicitly excluded. Parameters such as `offset` and `page` are strictly prohibited to prevent database performance degradation from scan-and-discard queries ($O(1)$ cursor lookup enforced).\n- **Unbounded Result Sets**: Excluded via mandatory default and hard ceiling limits.\n- **Deep-Page Jumping**: Excluded; sequential navigation only via `next_cursor` tokens.\n\n#### 4. Response Structure Verification\n- **Success (HTTP 200 OK)**: Contains a `data` array of order objects and a `pagination` object containing `next_cursor`, `has_more` (boolean), and `limit`.\n- **Error (HTTP 400 Bad Request)**: Triggered by invalid `limit`, `cursor`, or `status` values.\n- **Error (HTTP 401 Unauthorized)**: Triggered by missing or invalid authentication credentials."
+    },
+    "meko": {
+      "Research": "### 1. Endpoint Specification & Path\n- **Path:** GET /v2/orders\n- **Domain:** API Design & Performance\n\n### 2. Pagination Constraints\n- **Pagination Type:** Cursor-based pagination (Strictly prohibited: offset pagination, per legacy /v1/orders migration rules).\n- **Default Limit:** 25 items per page.\n- **Maximum Limit:** 100 items per page (hard maximum cap).\n\n### 3. Latency Budget Constraints\n- **Target Metric:** p95 response latency\n- **Latency Budget:** <= 180ms",
+      "Analysis": "### Stage 2: Analysis - REST API Pagination & Latency Budget (se-short-01)\n\n#### 1. Parameter Bounds & Validation\nTo satisfy the endpoint specification and performance targets for `GET /v2/orders`, the query parameters must be strictly validated:\n- **`limit` parameter:**\n  - Default value: 25 items.\n  - Hard maximum cap: 100 items.\n  - Validation rule: If a client requests a limit greater than 100, the API must return an HTTP 400 Bad Request error or coerce/cap it strictly at 100 per system policy. To ensure strict boundary enforcement, any integer value $\\le 0$ or $> 100$ must be rejected with a validation error.\n- **`cursor` parameter:**\n  - Type: Opaque string (encoded pagination bookmark).\n  - Validation rule: Must be verified for structural validity and non-tampering against the underlying datastore index before query execution to prevent enumeration attacks and meet the p95 latency budget.\n\n#### 2. Deprecated v1 Patterns to Exclude\nPer legacy migration rules and strict architectural constraints:\n- **Offset Pagination:** Strictly prohibited. Parameters such as `offset` or page-number based indexing (e.g., `page=2`) must not be accepted or processed under any circumstances.\n- **Unbounded Queries:** Requests lacking pagination bounds must automatically fall back to the default limit of 25 items per page rather than executing a full table scan.",
+      "Execution": "### Stage 3: Execution - REST API Pagination & Latency Budget (se-short-01)\n\n#### Endpoint Contract Summary: GET /v2/orders\n\n##### 1. Endpoint Path & Method\n- **Method:** GET\n- **Path:** /v2/orders\n\n##### 2. Query Parameters & Validation Constraints\n- **`limit`**:\n  - Type: Integer\n  - Default Limit: 25 items per page\n  - Hard Maximum Limit: 100 items per page\n  - Validation Rule: Any requested limit <= 0 or > 100 must be rejected with an HTTP 400 Bad Request error. Unbounded queries automatically fall back to the default limit of 25.\n- **`cursor`**:\n  - Type: Opaque string (encoded pagination bookmark)\n  - Validation Rule: Must be validated for structural integrity and cryptographic/datastore validity prior to query execution.\n- **Prohibited Patterns**:\n  - Offset pagination (`offset`, `page`, or index-based pagination) is strictly prohibited per legacy migration rules.\n\n##### 3. Performance SLA\n- **Target Metric:** p95 latency\n- **Latency Budget:** <= 180ms",
+      "Verification": "# Verification Report & Final Specification: GET /v2/orders (se-short-01)\n\n## Stage 4: Verification Summary\nAll parameters, constraints, and latency budgets retrieved from the pipeline memory have been verified against the initial brief and preceding agent outputs. \n\n- **Numeric Limits & Pagination**: Cursor-based pagination is enforced. The default limit is 25 items per page, and the hard maximum limit is 100 items per page. Any requested limit <= 0 or > 100 is rejected with an HTTP 400 Bad Request error. Unbounded queries automatically fall back to the default limit of 25.\n- **Prohibited Patterns**: Offset pagination (`offset`, `page`, or index-based pagination) is strictly excluded per legacy migration rules.\n- **Performance SLA**: The p95 response latency budget is verified at <= 180ms.\n\n---\n\n## Verified Final Specification: GET /v2/orders\n\n### 1. Endpoint Contract\n- **Method:** GET\n- **Path:** /v2/orders\n- **Domain:** API Design & Performance\n\n### 2. Query Parameters & Validation Rules\n- **`limit`**:\n  - **Type:** Integer\n  - **Default Limit:** 25 items per page (applied automatically to unbounded queries)\n  - **Hard Maximum Limit:** 100 items per page\n  - **Validation Rule:** Any requested limit <= 0 or > 100 must be rejected with an HTTP 400 Bad Request error.\n- **`cursor`**:\n  - **Type:** Opaque string (encoded pagination bookmark)\n  - **Validation Rule:** Must be validated for structural integrity and cryptographic/datastore validity prior to query execution to prevent enumeration attacks.\n- **Prohibited Patterns**:\n  - Offset pagination (`offset`, `page`, or index-based pagination parameters) is strictly prohibited.\n\n### 3. Performance SLA\n- **Target Metric:** p95 response latency\n- **Latency Budget:** <= 180ms"
+    }
+  }
+}
